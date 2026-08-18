@@ -15,6 +15,7 @@ if base_dir not in sys.path:
     sys.path.append(base_dir)
 
 from database.db_manager import save_application, fetch_all_applications, get_portfolio_stats
+from api.main import process_chat_query
 
 # Page Config
 st.set_page_config(
@@ -83,7 +84,7 @@ clf_model, reg_model, preprocessor, metrics_meta = load_ml_models()
 
 # Header
 st.title("🏦 Apex AI Credit Risk & Loan Underwriting Platform")
-st.caption("Production-grade Machine Learning with XGBoost, Explainable AI (SHAP), FastAPI & SQL Audit Logging | Portfolio by Mona Kumari")
+st.caption("Production-grade Machine Learning with XGBoost, Explainable AI (SHAP), FastAPI, Chatbot & SQL Audit Logging | Portfolio by Mona Kumari")
 st.markdown("---")
 
 # Sidebar - Applicant Input Form
@@ -105,14 +106,6 @@ interest_rate = st.sidebar.slider("Offered Interest Rate (%)", 7.0, 24.0, 11.5, 
 credit_util = st.sidebar.slider("Credit Card Utilization Rate (%)", 5, 95, 28) / 100.0
 delinquencies = st.sidebar.selectbox("Past Delinquencies (Past 2 Yrs)", [0, 1, 2, 3, 4, 5], index=0)
 default_on_file = st.sidebar.radio("Historical Default on Record?", ["N", "Y"], horizontal=True)
-
-# Tabs
-tab1, tab2, tab3, tab4 = st.tabs([
-    "🎯 Live Underwriting Decision", 
-    "🔍 Explainable AI (SHAP) Breakdown", 
-    "🗄️ SQL Audit Trail & Analytics",
-    "⚡ FastAPI Microservice Sandbox"
-])
 
 # Compute Derived Metrics
 dti_ratio = round(loan_amnt / income, 3)
@@ -185,6 +178,27 @@ if st.sidebar.button("🚀 Save Decision to SQL Database"):
     save_application(record)
     st.sidebar.success("Saved application to SQLite database!")
 
+# Context dictionary for Chatbot
+current_context = {
+    "applicant_name": applicant_name,
+    "person_income": income,
+    "loan_amnt": loan_amnt,
+    "credit_score": credit_score,
+    "underwriting_decision": decision,
+    "credit_utilization": credit_util,
+    "loan_percent_income": dti_ratio,
+    "recommended_limit": safe_credit_limit
+}
+
+# Tabs
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "🎯 Live Underwriting Decision", 
+    "🔍 Explainable AI (SHAP) Breakdown", 
+    "💬 AI Financial Advisor & Chatbot",
+    "🗄️ SQL Audit Trail & Analytics",
+    "⚡ FastAPI Microservice Sandbox"
+])
+
 # ==============================================================================
 # TAB 1: LIVE DECISION
 # ==============================================================================
@@ -251,19 +265,16 @@ with tab2:
     
     # Calculate factor contributions
     factors = []
-    # Utilization
     if credit_util > 0.60:
         factors.append({"Feature": "Credit Card Utilization", "Impact": -(credit_util * 60), "Type": "Negative", "Detail": f"High revolving line usage ({int(credit_util*100)}%)"})
     else:
         factors.append({"Feature": "Credit Card Utilization", "Impact": 35.0, "Type": "Positive", "Detail": f"Disciplined usage ({int(credit_util*100)}%)"})
         
-    # DTI
     if dti_ratio > 0.45:
         factors.append({"Feature": "Loan-to-Income (DTI)", "Impact": -(dti_ratio * 70), "Type": "Negative", "Detail": f"Loan is {int(dti_ratio*100)}% of income"})
     else:
         factors.append({"Feature": "Loan-to-Income (DTI)", "Impact": 30.0, "Type": "Positive", "Detail": f"Comfortable debt ratio ({int(dti_ratio*100)}%)"})
         
-    # Delinquencies
     if default_on_file == "Y":
         factors.append({"Feature": "Prior Default History", "Impact": -80.0, "Type": "Negative", "Detail": "Previous default on credit record"})
     elif delinquencies > 0:
@@ -271,7 +282,6 @@ with tab2:
     else:
         factors.append({"Feature": "Clean Repayment Track", "Impact": 40.0, "Type": "Positive", "Detail": "Zero reported late payments"})
         
-    # Employment
     if emp_length >= 4.0:
         factors.append({"Feature": "Employment Stability", "Impact": 25.0, "Type": "Positive", "Detail": f"{emp_length} years continuous service"})
     else:
@@ -298,9 +308,70 @@ with tab2:
         st.write(f"{icon} **{row['Feature']}** ({'+' if row['Impact']>0 else ''}{row['Impact']:.0f} pts): {row['Detail']}")
 
 # ==============================================================================
-# TAB 3: SQL AUDIT LOGS
+# TAB 3: AI CHATBOT & FINANCIAL ADVISOR
 # ==============================================================================
 with tab3:
+    st.subheader("💬 AI Underwriting Assistant & Financial Advisor")
+    st.caption("Ask questions about your loan status, credit score improvements, DTI ratios, or documentation requirements.")
+    
+    # Initialize Chat History
+    if "chat_history" not in st.session_state:
+        st.session_state.chat_history = [
+            {
+                "role": "assistant",
+                "content": f"👋 Hello **{applicant_name}**! I have reviewed your loan application (Current Score: **{credit_score}/850**, Status: **{decision}**).\n\nHow can I assist you with your loan eligibility or financial planning today?"
+            }
+        ]
+        
+    # Quick Action Prompt Buttons
+    st.write("**💡 Quick Questions:**")
+    quick_cols = st.columns(4)
+    if quick_cols[0].button("📈 How to boost score?"):
+        user_msg = "How can I improve my credit score?"
+        st.session_state.chat_history.append({"role": "user", "content": user_msg})
+        res = process_chat_query(user_msg, current_context)
+        st.session_state.chat_history.append({"role": "assistant", "content": res.reply})
+        
+    if quick_cols[1].button("❓ Why this decision?"):
+        user_msg = "Why was my application given this underwriting decision?"
+        st.session_state.chat_history.append({"role": "user", "content": user_msg})
+        res = process_chat_query(user_msg, current_context)
+        st.session_state.chat_history.append({"role": "assistant", "content": res.reply})
+        
+    if quick_cols[2].button("💰 Max safe loan?"):
+        user_msg = "What is the maximum loan I can safely get on my salary?"
+        st.session_state.chat_history.append({"role": "user", "content": user_msg})
+        res = process_chat_query(user_msg, current_context)
+        st.session_state.chat_history.append({"role": "assistant", "content": res.reply})
+        
+    if quick_cols[3].button("📋 Required docs?"):
+        user_msg = "What documents are required for instant loan disbursal?"
+        st.session_state.chat_history.append({"role": "user", "content": user_msg})
+        res = process_chat_query(user_msg, current_context)
+        st.session_state.chat_history.append({"role": "assistant", "content": res.reply})
+        
+    st.markdown("---")
+    
+    # Display Chat Messages
+    for msg in st.session_state.chat_history:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+            
+    # Chat Input
+    if prompt := st.chat_input("Type your question here (e.g. 'How does DTI affect my score?')..."):
+        st.session_state.chat_history.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+            
+        with st.chat_message("assistant"):
+            chat_res = process_chat_query(prompt, current_context)
+            st.markdown(chat_res.reply)
+            st.session_state.chat_history.append({"role": "assistant", "content": chat_res.reply})
+
+# ==============================================================================
+# TAB 4: SQL AUDIT LOGS
+# ==============================================================================
+with tab4:
     st.subheader("🗄️ SQL Underwriting Audit Log (Live Database)")
     df_apps = fetch_all_applications()
     
@@ -315,11 +386,11 @@ with tab3:
     st.dataframe(df_apps, use_container_width=True)
 
 # ==============================================================================
-# TAB 4: FASTAPI SANDBOX
+# TAB 5: FASTAPI SANDBOX
 # ==============================================================================
-with tab4:
+with tab5:
     st.subheader("⚡ FastAPI Production REST API Microservice")
-    st.write("This machine learning model is exposed via a high-performance **FastAPI backend** with auto-generated Swagger API documentation.")
+    st.write("This machine learning model and chatbot are exposed via a high-performance **FastAPI backend** with auto-generated Swagger API documentation.")
     
     st.code("""
 # Start the FastAPI REST Microservice:
@@ -329,27 +400,20 @@ uvicorn api.main:app --reload --port 8000
 http://localhost:8000/docs
     """, language="bash")
     
-    st.markdown("#### Sample Python Request to FastAPI Endpoint (`/api/v1/assess-loan`)")
+    st.markdown("#### Sample Python Request to Chatbot Endpoint (`/api/v1/chat-assistant`)")
     sample_code = """
 import requests
 
 payload = {
-    "applicant_name": "Rahul Sharma",
-    "person_age": 30,
-    "person_income": 900000.0,
-    "person_home_ownership": "RENT",
-    "person_emp_length": 5.0,
-    "loan_intent": "PERSONAL",
-    "loan_grade": "B",
-    "loan_amnt": 400000.0,
-    "loan_int_rate": 11.5,
-    "cb_person_cred_hist_length": 7,
-    "credit_utilization": 0.28,
-    "past_delinquencies_2yrs": 0,
-    "cb_person_default_on_file": "N"
+    "user_query": "How can I improve my credit score?",
+    "applicant_context": {
+        "credit_score": 680,
+        "credit_utilization": 0.55,
+        "underwriting_decision": "CONDITIONAL_REVIEW"
+    }
 }
 
-response = requests.post("http://localhost:8000/api/v1/assess-loan", json=payload)
+response = requests.post("http://localhost:8000/api/v1/chat-assistant", json=payload)
 print(response.json())
 """
     st.code(sample_code, language="python")

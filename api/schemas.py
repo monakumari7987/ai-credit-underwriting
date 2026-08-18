@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 
 class LoanApplicationInput(BaseModel):
     applicant_name: Optional[str] = Field("Rahul Sharma", description="Name of applicant")
@@ -39,3 +39,13 @@ class HealthResponse(BaseModel):
     version: str
     classifier_roc_auc: float
     regressor_r2: float
+
+# Chatbot Request / Response Schemas
+class ChatMessageInput(BaseModel):
+    user_query: str
+    applicant_context: Optional[Dict[str, Any]] = None
+
+class ChatMessageResponse(BaseModel):
+    reply: str
+    suggested_actions: List[str]
+    intent_detected: str
