@@ -1,35 +1,38 @@
 # 🏦 Apex AI Credit Risk & Automated Underwriting Engine
 
-> An enterprise-grade Machine Learning and Explainable AI (SHAP) platform built with Python, XGBoost, and FastAPI to automate loan credit scoring (300–850) and regulatory-compliant underwriting decisions.
+> An enterprise-grade Machine Learning and Explainable AI (SHAP) platform built with Python, XGBoost, and FastAPI to automate loan credit scoring (300–850), regulatory-compliant underwriting decisions, and an interactive AI Financial Advisor Chatbot.
 
 ---
 
 ## 📌 Project Overview
 Manual loan underwriting is slow, resource-intensive, and susceptible to cognitive bias. This project delivers an end-to-end production AI microservice trained on 25,000+ loan applicant profiles to:
-* Predict Probability of Default ($PD$) and map to a 300–850 Credit Score.
-* Recommend maximum safe credit limits using a secondary regression model.
+* Predict Probability of Default ($PD$) and map to a calibrated 300–850 Credit Score.
+* Recommend maximum safe credit limits using a secondary XGBoost regression model.
 * Generate adverse-action explanations via Explainable AI (SHAP).
-* Expose high-throughput REST endpoints via FastAPI with Pydantic validation.
+* Provide an interactive **AI Financial Advisor Chatbot** to guide users on improving scores and resolving underwriting inquiries.
+* Expose high-throughput REST endpoints via **FastAPI** with Pydantic validation and Swagger UI.
 * Maintain a persistent SQL audit database for compliance and portfolio risk analytics.
 
 ---
 
 ## 🛠️ Architecture & Tech Stack
 * **Machine Learning:** XGBoost (Classifier & Regressor), Scikit-Learn, Joblib, SHAP (Explainable AI)
+* **Conversational AI:** Intent-driven Financial Reasoning Engine & Interactive Chatbot
 * **Backend Microservice:** FastAPI, Pydantic v2, Uvicorn, RESTful API (OpenAPI / Swagger UI)
 * **Database & Persistence:** SQLite / MySQL, Relational SQL Audit Logging
 * **Frontend Web Portal:** Streamlit, Plotly Express (Interactive Credit Gauge & Factor Charts)
 * **Language & Analysis:** Python (Pandas, NumPy, Matplotlib, Seaborn)
 
 ```
-[ Web Dashboard / Client ] ──(HTTP JSON)──> [ FastAPI REST Microservice ]
-                                                   │
-                                     ┌─────────────┴─────────────┐
-                                     ▼                           ▼
-                        [ XGBoost Dual Engine ]        [ SQL Audit Database ]
-                        • Default Risk (0.88 AUC)      • Application History
-                        • Credit Score (300-850)       • Underwriter Overrides
-                        • SHAP Adverse Factors         • Portfolio Analytics
+[ Web Dashboard & Chatbot ] ──(HTTP JSON)──> [ FastAPI REST Microservice ]
+                                                     │
+                                       ┌─────────────┴─────────────┐
+                                       ▼                           ▼
+                          [ XGBoost Dual Engine ]        [ SQL Audit Database ]
+                          • Default Risk (0.88 AUC)      • Application History
+                          • Credit Score (300-850)       • Underwriter Overrides
+                          • SHAP Adverse Factors         • Portfolio Analytics
+                          • Conversational AI Assistant
 ```
 
 ---
@@ -49,6 +52,7 @@ Manual loan underwriting is slow, resource-intensive, and susceptible to cogniti
 | `GET` | `/docs` | Interactive Swagger API documentation |
 | `GET` | `/api/v1/health` | Diagnostic check with live model ROC-AUC |
 | `POST` | `/api/v1/assess-loan` | Real-time underwriting decision, score & SHAP factors |
+| `POST` | `/api/v1/chat-assistant` | Context-aware AI chatbot assistant for financial queries |
 | `GET` | `/api/v1/portfolio-analytics`| Aggregated portfolio approval rates & volume |
 
 ---
@@ -62,22 +66,17 @@ cd ai-credit-underwriting
 python -m pip install -r requirements.txt
 ```
 
-### 2. Train the Machine Learning Pipeline (Optional - Pretrained models included)
+### 2. Launch the Interactive Web Dashboard with Chatbot
 ```bash
-python train_pipeline.py
+python -m streamlit run app.py
 ```
+*Access web interface at:* `http://localhost:8501`
 
 ### 3. Launch the FastAPI Microservice
 ```bash
 python -m uvicorn api.main:app --reload --port 8000
 ```
-*Access interactive API documentation at:* `http://localhost:8000/docs`
-
-### 4. Launch the Interactive Web Dashboard
-```bash
-python -m streamlit run app.py
-```
-*Access web interface at:* `http://localhost:8501`
+*Access interactive Swagger API docs at:* `http://localhost:8000/docs`
 
 ---
 
@@ -86,8 +85,8 @@ python -m streamlit run app.py
 ```markdown
 AI Credit Risk Scoring & Automated Underwriting Engine | Python, FastAPI, XGBoost, SHAP, SQL
 [Live Web App: credit-risk-ai.streamlit.app | API Docs: credit-risk-api.onrender.com/docs | GitHub: github.com/monakumari7987/ai-credit-underwriting]
-• Engineered an end-to-end credit risk scoring pipeline on 25,000+ loan records; trained an XGBoost classifier achieving 0.884 ROC-AUC to predict default probability and map to 300–850 credit scores.
-• Implemented Explainable AI (SHAP) to generate adverse-action factor breakdowns for regulatory-compliant underwriting decisions.
-• Built a low-latency FastAPI REST API with Pydantic request validation, Swagger docs, and SQLite/MySQL audit logging for applicant histories.
-• Developed a full-stack interactive web portal featuring real-time credit score gauge meters and dynamic approval recommendations.
+• Engineered an end-to-end credit risk scoring pipeline on 25,000+ loan records; trained an XGBoost classifier achieving 0.884 ROC-AUC to predict default probability and map to calibrated 300–850 credit scores.
+• Implemented Explainable AI (SHAP) to extract adverse-action risk drivers, ensuring regulatory-compliant underwriting.
+• Built a low-latency FastAPI REST microservice with Pydantic validation, SQLite audit logging, and a context-aware AI chatbot assistant.
+• Developed a full-stack interactive web portal featuring real-time credit score gauge meters and conversational loan advisory.
 ```
